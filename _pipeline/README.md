@@ -6,10 +6,10 @@ OneDrive 의 **`information.xlsx`** 한 곳만 관리하면, 이 파이프라인
 ```
 information.xlsx (OneDrive)            ┌─ _bibliography/papers.bib   (Publications)
         │  rclone 동기화               ├─ _data/cv_sections.yml      (CV 페이지)
-        ▼                              ├─ _news/*.md                 (소식 = 언론보도)
+        ▼                              ├─ _news/*.md                 (소식: 논문·학회·소속·언론)
   generate.py  ──────────────────────▶├─ _data/socials.yml          (소셜 아이콘)
         ▲                              └─ _pages/about.md            (자기소개)
-   profile.yml (사이트 전용 정보)
+   profile.yml + 논문 그림 (OneDrive 홈페이지/ 폴더)
         │  git push → GitHub Actions 자동 빌드/배포
         ▼
    https://sjh97.github.io
@@ -36,10 +36,10 @@ information.xlsx (OneDrive)            ┌─ _bibliography/papers.bib   (Public
 ### A. 엑셀(`information.xlsx`)에서 관리 — 자동 반영 (지금 그대로 쓰면 됨)
 | 시트 | 홈페이지 위치 | 핵심 컬럼 |
 |------|---------------|-----------|
-| **Publication** | Publications 페이지 + about 강조 | 제목, 공동1저자/그외저자/교신저자, 저널명, Volume, 페이지, 연도, doi, IF |
-| **Education** | CV › Education | 학위, 학과, 소속, 국가, 시작연도, 졸업연도, 지도교수 |
-| **Award & Scholarship** | CV › Awards / Scholarships | 구분(수상/장학금), 수상명, 기관, 국가, 연도, 연도끝, 금액 |
-| **Conference** | CV › Conference Presentations | 학회명, 도시, 국가, 월, 연도, 발표N + 바로 오른쪽 종류(Oral/Poster) |
+| **Publication** | Publications 페이지 + about 강조 + News | 제목, 공동1저자/그외저자/교신저자, 저널명, Volume, 페이지, 연도, doi, IF |
+| **Education** | CV › Education / Research Experience(Visiting…) + about 부제목(현재 소속) + News | 학위, 학과, 소속, 국가, 시작연도, 졸업연도, 지도교수 |
+| **Award & Scholarship** | CV › Awards / Scholarships + about(현재 장학금) | 구분(수상/장학금), 수상명, 기관, 국가, 연도, 연도끝, 금액 |
+| **Conference** | CV › Conference Presentations + News | 학회명, 도시, 국가, 월, 연도, 발표N + 바로 오른쪽 종류(Oral/Poster) |
 | **Patent** | CV › Patents | 특허명, 전체발명자명, 출원(등록)번호, 일자, 국내/국제, 출원/등록 |
 | **Peer review** | CV › Professional Service | 저널명, ORCID(verified) |
 | **TA** | CV › Teaching | 학기, 학수번호, 교과목명 |
@@ -47,16 +47,24 @@ information.xlsx (OneDrive)            ┌─ _bibliography/papers.bib   (Public
 
 > 새 논문/수상/특허는 **엑셀에 한 줄만 추가**하면 끝.
 
-### B. `profile.yml` 에서 관리 — 엑셀에 없는 사이트 전용 정보 (가끔 한 번)
-- **자기소개(bio)** · **연구 관심사** · **한 줄 소개(subtitle)**
-- **Skills** (프로그래밍 언어, 프레임워크, 시뮬레이션 툴)
-- **소셜 링크**: 이메일, GitHub, **Google Scholar ID**, **ORCID**, LinkedIn, ResearchGate
-  → 채워주면 좋습니다 (지금 Scholar/ORCID/LinkedIn 은 비어 있음)
-- **Selected publications**: about 상단에 강조할 논문 DOI
+### B. OneDrive `CV 관리/홈페이지/` 폴더 — 엑셀에 없는 사이트 전용 정보
+- **`profile.yml`**: 자기소개(bio) · 연구 관심사 · Skills · 소셜 링크 · 추가로 강조할 논문 DOI.
+  OneDrive 에 이 파일이 있으면 `update.sh` 가 `_pipeline/profile.yml` 로 가져옵니다 (없으면 repo 사본 사용).
+  - 이름 밑 **부제목**은 엑셀 Education 의 현재 소속에서 자동 생성 (방문연구가 끝나면 자동으로 빠짐).
+  - **Selected publications** 는 본인이 (공동) 1저자인 논문이 자동 포함.
+- **`논문 그림/`**: 논문 썸네일. 파일명에 그 논문 **DOI 의 `/` 뒷부분**이 들어가면 자동 매칭
+  (예: DOI `10.1002/adfm.202412901` → `adfm.202412901.png`). png/jpg/gif 가능.
+  그림이 없는 논문 목록은 `update.sh` 실행 시 출력됩니다. OneDrive 에서 지우면 사이트에서도 지워짐.
+  폴더 위치는 `update.sh` 맨 위 `FIG_REMOTE` 한 줄에서 바꿀 수 있습니다.
 
 ### C. 파일로 주면 되는 것
 - **프로필 사진**: OneDrive `CV 관리/증명사진.jpg` 를 자동으로 가져옵니다. (바꾸려면 그 파일 교체)
 - **PDF CV**: `CV 관리/CVs/` 의 최신 `Jehyeon_Shin_CV_*.pdf` 를 자동으로 가져와 CV 페이지 다운로드 버튼에 연결.
+
+### 자동으로 되는 것
+- **인용수**: GitHub Action(`update-citations.yml`)이 주 3회 Google Scholar 인용수를 `_data/citations.yml` 에 커밋 →
+  `generate.py` 가 제목으로 매칭해 논문마다 Scholar 배지를 붙입니다. (그래서 `update.sh` 는 푸시 전에 먼저 pull 합니다)
+- **News**: 논문(게재일은 doi.org 에서 조회) · 학회 발표 · 새 소속 · 언론 보도. 수상/장학금은 엑셀에 연도만 있어 제외.
 
 ---
 

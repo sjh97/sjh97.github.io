@@ -2,25 +2,18 @@
 layout: about
 title: about
 permalink: /
-subtitle: >
-  Ph.D. Student · Graduate School of Artificial Intelligence, POSTECH · Advised by Prof. Junsuk Rho
-
+subtitle: 'Ph.D. Student, Graduate School of Artificial Intelligence, Pohang University of Science and Technology (Advisor: Prof. Junsuk Rho)<br>Visiting Scholar, Physics, Massachusetts Institute of Technology (Host: Prof. Marin Soljačić)'
 profile:
   align: right
   image: prof_pic.jpg
   image_circular: false
-  more_info: >
-    <p>Graduate School of Artificial Intelligence, POSTECH</p>
-    <p><a href="mailto:tlswpgus22@postech.ac.kr">tlswpgus22@postech.ac.kr</a></p>
-
+  more_info: <p><a href="mailto:tlswpgus22@postech.ac.kr">Email</a> · <a href="/assets/pdf/cv.pdf">CV</a> · <a href="https://scholar.google.com/citations?user=M3-4TWgAAAAJ">Scholar</a></p>
 selected_papers: true
 social: true
-
 announcements:
   enabled: true
   scrollable: true
   limit: 5
-
 latest_posts:
   enabled: false
 ---
@@ -40,3 +33,7 @@ I am broadly interested in metasurfaces, photonic and mechanical metamaterials,
 electromagnetic simulation, and data-driven design.
 
 **Research interests:** Metamaterials & metasurfaces · Nanophotonics · Deep learning & generative models for inverse design · Electromagnetic simulation (FDTD, FEM, RCWA)
+
+**Fellowships & scholarships:** Hyundai Motor Chung Mong-Koo Scholarship · NRF Ph.D. Fellowship · 2026 Overseas Dispatch Support Program for Graduate Students · KOSAF Doctoral Excellence Scholarship in Science and Engineering
+
+<style>@media (max-width: 575.98px) { .profile { width: 55% !important; float: none !important; margin: 0 auto 1rem !important; text-align: center; } }</style>

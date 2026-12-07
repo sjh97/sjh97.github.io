@@ -4,7 +4,7 @@ permalink: /cv/
 title: CV
 nav: true
 nav_order: 3
-description: Curriculum vitae of Jehyeon Shin. Auto-generated from CV master data.
+description: Curriculum vitae of Jehyeon Shin.
 ---
 
 <!--
@@ -21,7 +21,8 @@ description: Curriculum vitae of Jehyeon Shin. Auto-generated from CV master dat
     color: var(--global-theme-color, #b509ac); text-decoration: none; font-size: .95rem;
   }
   .cv-btn:hover { background: var(--global-theme-color, #b509ac); color: #fff; }
-  .cv-section { margin: 0 0 1.6rem; }
+  .cv-jump { margin: 0 0 1.6rem; font-size: .9rem; line-height: 1.8; }
+  .cv-section { margin: 0 0 1.6rem; scroll-margin-top: 4.5rem; }
   .cv-section h2 { margin-bottom: .2rem; }
   .cv-note { font-size: .9rem; opacity: .7; margin: 0 0 .6rem; }
   .cv-item { display: flex; gap: 1rem; margin-bottom: .65rem; line-height: 1.45; }
@@ -39,8 +40,12 @@ description: Curriculum vitae of Jehyeon Shin. Auto-generated from CV master dat
   <a class="cv-btn" href="{{ '/publications/' | relative_url }}">📚 Publications</a>
 </div>
 
+<nav class="cv-jump">
+  {% for section in site.data.cv_sections.sections %}<a href="#{{ section.title | slugify }}">{{ section.title }}</a>{% unless forloop.last %} · {% endunless %}{% endfor %}
+</nav>
+
 {% for section in site.data.cv_sections.sections %}
-<div class="cv-section">
+<div class="cv-section" id="{{ section.title | slugify }}">
   <h2>{{ section.title }}</h2>
   {% if section.note %}<p class="cv-note">{{ section.note }}</p>{% endif %}
   {% for item in section.items %}

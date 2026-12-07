@@ -15,6 +15,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 REMOTE="onedrive:바탕 화면/rholab/CV 관리"
+PROFILE_REMOTE="$REMOTE/홈페이지/profile.yml"   # 소개 문구 등 (→ _pipeline/profile.yml)
+FIG_REMOTE="$REMOTE/홈페이지/논문 그림"          # 논문 그림 폴더 (파일명에 DOI 뒷부분 포함, 예: adfm.202412901.png)
 CACHE="$HERE/cache"
 
 DO_PULL=1; DO_PUSH=1
@@ -26,8 +28,23 @@ for arg in "$@"; do
   esac
 done
 
+if [ "$DO_PUSH" -eq 1 ]; then
+  # 인용수 봇(GitHub Action)이 main 에 커밋하므로 먼저 받아와야 푸시가 거부되지 않음
+  echo "▶ GitHub 최신 변경 받기..."
+  git -C "$REPO" pull --rebase --autostash -q
+fi
+
 if [ "$DO_PULL" -eq 1 ]; then
   echo "▶ OneDrive 동기화..."
+  if rclone lsf "$PROFILE_REMOTE" >/dev/null 2>&1; then
+    rclone copyto "$PROFILE_REMOTE" "$HERE/profile.yml"
+    echo "  ✔ 소개 문구: 홈페이지/profile.yml"
+  fi
+  if rclone lsf "$FIG_REMOTE" >/dev/null 2>&1; then
+    # sync: OneDrive 에서 지운 그림은 사이트에서도 지워짐
+    rclone sync "$FIG_REMOTE" "$REPO/assets/img/publication_preview/"
+    echo "  ✔ 논문 그림: $(ls "$REPO/assets/img/publication_preview/" | wc -l)개"
+  fi
   mkdir -p "$CACHE"
   rclone copy "$REMOTE/information.xlsx" "$CACHE/"
   # 가장 최근 날짜의 CV PDF → assets/pdf/cv.pdf

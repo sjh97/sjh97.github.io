@@ -6,20 +6,23 @@ information.xlsx (CV 마스터 데이터) → al-folio 콘텐츠 자동 생성�
   _bibliography/papers.bib      (논문 — Publications 페이지)
   _data/cv_sections.yml         (CV 페이지: 학력/수상/장학금/학회/특허/강의/리뷰/언론)
   _data/socials.yml             (소셜 아이콘)
-  _news/*.md                    (언론 보도 → 소식 피드)
+  _news/*.md                    (언론 보도·논문·학회 발표·소속 → 소식 피드)
   _pages/about.md               (자기소개 + 연구 관심사)
 
 데이터 출처:
   - cache/information.xlsx       (OneDrive 에서 rclone 으로 동기화됨)
-  - profile.yml                  (엑셀에 없는 사이트 전용 정보)
+  - profile.yml                  (엑셀에 없는 사이트 전용 정보 — OneDrive 홈페이지/profile.yml 에서 동기화)
+  - assets/img/publication_preview/  (논문 그림 — OneDrive 그림 폴더에서 동기화)
 
 직접 실행:  uv run generate.py   (cache/information.xlsx 가 있어야 함)
 보통은 update.sh 가 동기화 → 생성 → 커밋/푸시까지 처리합니다.
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
+import urllib.request
 from pathlib import Path
 
 import pandas as pd
@@ -29,6 +32,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 XLSX = HERE / "cache" / "information.xlsx"
 PROFILE = HERE / "profile.yml"
+PREVIEW_DIR = REPO / "assets" / "img" / "publication_preview"   # update.sh 가 OneDrive 그림 폴더를 여기로 동기화
+TODAY = pd.Timestamp.today().normalize()
 
 MONTHS = {m: i for i, m in enumerate(
     ["", "January", "February", "March", "April", "May", "June",
@@ -120,9 +125,51 @@ def make_bib_key(authors, year, title, used):
     return key
 
 
-def build_bib(pub_df: pd.DataFrame, selected_dois: set[str]) -> str:
+def norm_doi(v):
+    doi = clean(v)
+    if not doi:
+        return None
+    doi = re.sub(r"(?i)^doi:\s*", "", str(doi).strip())               # "doi: 10.x" 접두 제거
+    doi = re.sub(r"(?i)^\s*(https?://)?(dx\.)?doi\.org/", "", doi)      # "doi.org/10.x" 접두 제거
+    return doi.strip().rstrip("/")
+
+
+def venue_abbr(journal: str) -> str:
+    """논문 왼쪽 배지용 짧은 저널명. 'Advanced Functional Materials' → 'AFM', 'ACS Applied …' → 'ACS AEM'."""
+    if len(journal) <= 18:
+        return journal
+    words = re.findall(r"[A-Za-z]+", journal)
+    caps = [w for w in words if w.isupper() and len(w) > 1]
+    acr = "".join(w[0] for w in words if w[0].isupper() and w not in caps)
+    return " ".join(caps + [acr])
+
+
+def find_preview(doi):
+    """assets/img/publication_preview/ 에서 파일명에 DOI 뒷부분(예: adfm.202412901)이 들어간 그림."""
+    if not doi or not PREVIEW_DIR.is_dir():
+        return None
+    tail = doi.split("/", 1)[-1].lower()
+    return next((f.name for f in sorted(PREVIEW_DIR.iterdir()) if tail in f.name.lower()), None)
+
+
+def norm_title(s) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+
+def load_scholar_ids() -> dict[str, str]:
+    """_data/citations.yml (GitHub Action 이 주기적으로 갱신) → {정규화된 제목: scholar 논문 ID}."""
+    p = REPO / "_data" / "citations.yml"
+    if not p.exists():
+        return {}
+    papers = (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("papers") or {}
+    return {norm_title(v.get("title", "")): k.split(":")[-1] for k, v in papers.items()}
+
+
+def build_bib(pub_df: pd.DataFrame, selected_dois: set[str], owner: str) -> str:
     used: set[str] = set()
     entries = []
+    scholar_ids = load_scholar_ids()
+    missing_fig = []
     for _, row in pub_df.iterrows():
         title = clean(row.get("제목"))
         if not title:
@@ -130,17 +177,14 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str]) -> str:
         co_first = split_names(row.get("공동 1저자"))
         others = split_names(row.get("그외 저자"))
         corr = split_names(row.get("교신 저자"))
-        authors = co_first + others + corr
+        # 공동 1저자가 2명 이상이면 각 이름에 * (테마가 위첨자로 표시, 본인 이름 강조도 유지됨)
+        starred = [n + "*" for n in co_first] if len(co_first) > 1 else co_first
+        authors = starred + others + corr
         year = as_int(row.get("연도"))
         journal = clean(row.get("저널명"))
         volume = as_int(row.get("Volume"))
         pages = clean(row.get("페이지"))
-        doi = clean(row.get("doi"))
-        if doi:
-            doi = str(doi).strip()
-            doi = re.sub(r"(?i)^doi:\s*", "", doi)                       # "doi: 10.x" 접두 제거
-            doi = re.sub(r"(?i)^\s*(https?://)?(dx\.)?doi\.org/", "", doi)  # "doi.org/10.x" 접두 제거
-            doi = doi.strip().rstrip("/")
+        doi = norm_doi(row.get("doi"))
         impact = clean(row.get("IF"))
 
         if pages:
@@ -155,10 +199,20 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str]) -> str:
             except (TypeError, ValueError):
                 pass
         if len(co_first) > 1:
-            info.append("equal contribution among co-first authors")
+            info.append("* equal contribution")
 
         lines = [f"@article{{{key},"]
         lines.append("  bibtex_show = {true},")
+        if journal:
+            lines.append("  abbr        = {" + bib_escape(venue_abbr(journal)) + "},")
+        preview = find_preview(doi)
+        if preview:
+            lines.append(f"  preview     = {{{preview}}},")
+        elif doi:
+            missing_fig.append(doi.split("/", 1)[-1])
+        sid = scholar_ids.get(norm_title(title))
+        if sid:
+            lines.append(f"  google_scholar_id = {{{sid}}},")
         lines.append("  title       = {" + "{" + bib_escape(title) + "}" + "},")
         if authors:
             lines.append("  author      = {" + " and ".join(authors) + "},")
@@ -171,16 +225,38 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str]) -> str:
         if year is not None:
             lines.append(f"  year        = {{{year}}},")
         if doi:
-            lines.append(f"  doi         = {{{doi}}},")
+            lines.append(f"  doi         = {{{doi}}},")   # 테마가 DOI 버튼을 만듦
             lines.append(f"  url         = {{https://doi.org/{doi}}},")
-            lines.append(f"  html        = {{https://doi.org/{doi}}},")
+            if doi.lower().startswith("10.48550/arxiv."):
+                lines.append(f"  arxiv       = {{{doi.split('.', 2)[-1]}}},")
         if info:
             lines.append("  additional_info = {<br><i>" + " · ".join(info) + "</i>},")
-        if doi and doi in selected_dois:
+        # 대표 논문 = 본인이 (공동) 1저자인 논문 + profile.yml 의 selected_dois
+        if (doi and doi in selected_dois) or owner in co_first:
             lines.append("  selected    = {true},")
         lines.append("}")
         entries.append("\n".join(lines))
+    if missing_fig:
+        print(f"   ℹ 그림 없는 논문 {len(missing_fig)}편 — 파일명에 다음을 넣어 그림 폴더에 두세요: "
+              + ", ".join(missing_fig))
     return "---\n---\n\n" + "\n\n".join(entries) + "\n"
+
+
+def positions(data):
+    """Education 시트 → 소속 목록 (뉴스, about 부제목용)."""
+    out = []
+    for _, r in data.get("Education", pd.DataFrame()).iterrows():
+        start = pd.to_datetime(r.get("시작연도"), errors="coerce")
+        if pd.isna(start):
+            continue
+        deg = clean(r.get("학위")) or ""
+        visit = "visiting" in deg.lower()
+        out.append({"degree": deg, "visit": visit,
+                    "role": deg if visit else f"{deg} Student",
+                    "dept": clean(r.get("학과")) or "", "inst": clean(r.get("소속")) or "",
+                    "advisor": clean(r.get("지도교수")), "start": start,
+                    "end": pd.to_datetime(r.get("졸업연도"), errors="coerce")})
+    return out
 
 
 # ----------------------------------------------------------------------------- cv sections
@@ -199,7 +275,7 @@ def build_cv_sections(data, profile) -> dict:
         df = data["Education"].copy()
         df["_present"] = df["졸업연도"].isna()
         df = df.sort_values(by=["_present", "시작연도"], ascending=[False, False])
-        items = []
+        degrees, visits = [], []
         for _, r in df.iterrows():
             start = fmt_ym(r.get("시작연도")) or ""
             end = fmt_ym(r.get("졸업연도")) or "Present"
@@ -208,14 +284,17 @@ def build_cv_sections(data, profile) -> dict:
             inst = clean(r.get("소속")) or ""
             country = clean(r.get("국가"))
             advisor = clean(r.get("지도교수"))
-            main = f"**{degree}** in {dept}, {inst}"
+            is_visit = "visiting" in degree.lower()
+            main = f"**{degree}**, {dept}, {inst}" if is_visit else f"**{degree}** in {dept}, {inst}"
             if country:
                 main += f" ({country})"
             item = {"date": f"{start} – {end}", "main": main}
             if advisor:
-                item["sub"] = f"Advisor: {advisor}"
-            items.append(item)
-        sections.append(sec("Education", items))
+                item["sub"] = f"{'Host' if is_visit else 'Advisor'}: {advisor}"
+            (visits if is_visit else degrees).append(item)
+        sections.append(sec("Education", degrees))
+        if visits:
+            sections.append(sec("Research Experience", visits))
 
     # Skills (profile.yml)
     skills = profile.get("skills") or []
@@ -250,30 +329,13 @@ def build_cv_sections(data, profile) -> dict:
             sections.append(sec("Scholarships", scholarships))
 
     # Conferences
-    if "Conference" in data:
-        df = data["Conference"].copy()
-        df["_m"] = df["월"].map(lambda x: MONTHS.get(str(clean(x)), 0))
-        df = df.sort_values(by=["연도", "_m"], ascending=[False, False])
-        # 발표1, 발표2, ... 와 바로 오른쪽 '종류' 열을 짝지음 (generate CV.ipynb 와 동일)
-        cols = list(df.columns)
-        pres_pairs = [(c, cols[cols.index(c) + 1]) for c in cols
-                      if re.fullmatch(r"발표\d+", str(c)) and cols.index(c) + 1 < len(cols)]
+    confs = conference_rows(data)
+    if confs:
         items = []
-        for _, r in df.iterrows():
-            name = clean(r.get("학회명")) or ""
-            city = clean(r.get("도시"))
-            country = clean(r.get("국가"))
-            month = clean(r.get("월")) or ""
-            year = as_int(r.get("연도"))
-            loc = ", ".join(x for x in [city, country] if x)
-            main = name + (f", {loc}" if loc else "")
-            item = {"date": f"{month} {year}".strip(), "main": main}
-            pres = []
-            for tcol, kcol in pres_pairs:
-                title = clean(re.sub(r"_x000[BbDdAa]_|\s+", " ", str(clean(r.get(tcol)) or "")))
-                if title:
-                    pres.append((str(clean(r.get(kcol)) or ""), title))
-            pres.sort(key=lambda x: 0 if x[0].lower() == "oral" else 1)  # Oral 먼저
+        for r, pres in confs:
+            loc = ", ".join(x for x in [clean(r.get("도시")), clean(r.get("국가"))] if x)
+            item = {"date": f"{clean(r.get('월')) or ''} {as_int(r.get('연도'))}".strip(),
+                    "main": (clean(r.get("학회명")) or "") + (f", {loc}" if loc else "")}
             if pres:
                 item["sub"] = "<br>".join(
                     (f"**[{k[0].upper()}]** " if k else "") + f"*{t}*" for k, t in pres)
@@ -334,9 +396,10 @@ def build_cv_sections(data, profile) -> dict:
     press_groups = group_press(data)
     if press_groups:
         items = []
-        for desc, outlets, maxdate in press_groups:
+        for desc, outlets, d in press_groups:
             links = ", ".join(f"[{name}]({url})" if url else name for name, url in outlets)
-            items.append({"date": maxdate, "main": f'"{desc}"', "sub": links})
+            items.append({"date": d.strftime("%Y.%m") if d is not None else "",
+                          "main": f'"{desc}"', "sub": links})
         sections.append(sec("Press & Broadcast", items))
 
     return {"sections": sections}
@@ -344,7 +407,7 @@ def build_cv_sections(data, profile) -> dict:
 
 # ----------------------------------------------------------------------------- press / news
 def group_press(data):
-    """Press & Broadcast → [(대표설명, [(영문매체, url), ...], 'YYYY.MM'), ...] 최신순."""
+    """Press & Broadcast → [(대표설명, [(영문매체, url), ...], 최신 보도일 Timestamp|None), ...] 최신순."""
     if "Press & Broadcast" not in data:
         return []
     df = data["Press & Broadcast"].copy()
@@ -363,14 +426,51 @@ def group_press(data):
             g["outlets"][outlet] = url  # 중복 매체는 마지막 URL 유지
         if pd.notna(d):
             g["dates"].append(d)
+    out = [(desc, sorted(g["outlets"].items()), max(g["dates"]) if g["dates"] else None)
+           for desc, g in groups.items()]
+    out.sort(key=lambda x: (x[2] is not None, x[2]), reverse=True)
+    return out
+
+
+def conference_rows(data):
+    """Conference 시트 → [(row, [(종류, 제목), ...]), ...] 최신순, 발표는 Oral 먼저.
+    발표1, 발표2, ... 와 바로 오른쪽 '종류' 열을 짝지음 (generate CV.ipynb 와 동일)."""
+    if "Conference" not in data:
+        return []
+    df = data["Conference"].copy()
+    df["_m"] = df["월"].map(lambda x: MONTHS.get(str(clean(x)), 0))
+    df = df.sort_values(by=["연도", "_m"], ascending=[False, False])
+    cols = list(df.columns)
+    pairs = [(c, cols[cols.index(c) + 1]) for c in cols
+             if re.fullmatch(r"발표\d+", str(c)) and cols.index(c) + 1 < len(cols)]
     out = []
-    for desc, g in groups.items():
-        maxd = max(g["dates"]) if g["dates"] else None
-        out.append((desc, sorted(g["outlets"].items()),
-                    maxd.strftime("%Y.%m") if maxd is not None else "",
-                    maxd))
-    out.sort(key=lambda x: (x[3] is not None, x[3]), reverse=True)
-    return [(d, o, m) for d, o, m, _ in out]
+    for _, r in df.iterrows():
+        pres = []
+        for tcol, kcol in pairs:
+            title = clean(re.sub(r"_x000[BbDdAa]_|\s+", " ", str(clean(r.get(tcol)) or "")))
+            if title:
+                pres.append((str(clean(r.get(kcol)) or ""), title))
+        pres.sort(key=lambda x: 0 if x[0].lower() == "oral" else 1)
+        out.append((r, pres))
+    return out
+
+
+def pub_date(doi, year):
+    """논문 온라인 게재일 (doi.org 메타데이터). 실패 시 arXiv ID 의 YYMM, 그래도 없으면 그 해 1월 1일."""
+    try:
+        req = urllib.request.Request(f"https://doi.org/{doi}",
+                                     headers={"Accept": "application/vnd.citationstyles.csl+json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            meta = json.load(r)
+        parts = (meta.get("published-online") or meta.get("issued") or {}).get("date-parts", [[None]])[0]
+        if len(parts) >= 2 and parts[0]:
+            return pd.Timestamp(parts[0], parts[1], parts[2] if len(parts) > 2 else 1)
+    except Exception:  # 네트워크/메타데이터 문제 → 아래 대체값
+        pass
+    m = re.search(r"arxiv\.(\d{2})(\d{2})\.", doi, re.I)
+    if m:
+        return pd.Timestamp(2000 + int(m[1]), int(m[2]), 1)
+    return pd.Timestamp(int(year), 1, 1) if isinstance(year, int) else None
 
 
 def slugify(s: str) -> str:
@@ -378,50 +478,59 @@ def slugify(s: str) -> str:
     return s[:60] or "item"
 
 
-def write_news(data):
+def write_news(data, owner):
+    """엑셀 → _news/ 소식: 언론 보도, 논문 게재, 학회 발표, 새 소속(박사과정·방문연구).
+    수상/장학금은 엑셀에 연도만 있어 제외. 미래 날짜 소식은 그 날짜가 지나야 사이트에 나타남 (Jekyll 기본)."""
     news_dir = REPO / "_news"
-    # 파이프라인이 생성한 기존 소식 제거 (press- 접두)
-    for f in news_dir.glob("press-*.md"):
+    for f in list(news_dir.glob("press-*.md")) + list(news_dir.glob("auto-*.md")):
         f.unlink()
-    df = data.get("Press & Broadcast")
-    if df is None:
-        return 0
-    dff = df.copy().dropna(subset=["대표설명"])
-    dff["_d"] = pd.to_datetime(dff["보도게재일자"], errors="coerce")
-    groups: dict[str, dict] = {}
-    for _, r in dff.iterrows():
-        key = clean(r.get("대표설명"))
-        if not key:
+    items = []  # (prefix, date, title|None, body)
+
+    for desc, outlets, d in group_press(data):
+        if d is not None:
+            links = ", ".join(f"[{name}]({url})" if url else name for name, url in outlets)
+            items.append(("press", d, f'Press coverage: "{desc}"',
+                          f"Our work *{desc}* was featured in {links}."))
+
+    if "Publication" in data:
+        for _, r in data["Publication"].iterrows():
+            title, doi = clean(r.get("제목")), norm_doi(r.get("doi"))
+            if not title or not doi:
+                continue
+            journal = clean(r.get("저널명")) or ""
+            d = pub_date(doi, as_int(r.get("연도")))
+            if d is None:
+                continue
+            where = "New preprint on arXiv" if "arxiv" in journal.lower() else f"New paper in *{journal}*"
+            first = " (co-first author)" if owner in split_names(r.get("공동 1저자")) else ""
+            items.append(("auto", d, None, f"{where}{first}: [{title}](https://doi.org/{doi})"))
+
+    for r, pres in conference_rows(data):
+        month, year = MONTHS.get(str(clean(r.get("월"))), 0), as_int(r.get("연도"))
+        if not pres or not month or not isinstance(year, int):
             continue
-        outlet = clean(r.get("보도 및 게재처 (영문)")) or ""
-        url = clean(r.get("URL"))
-        d = r.get("_d")
-        g = groups.setdefault(key, {"outlets": {}, "dates": []})
-        if outlet:
-            g["outlets"][outlet] = url
-        if pd.notna(d):
-            g["dates"].append(d)
-    n = 0
-    for desc, g in groups.items():
-        maxd = max(g["dates"]) if g["dates"] else None
-        if maxd is None:
-            continue
-        date_str = maxd.strftime("%Y-%m-%d")
-        links = ", ".join(f"[{name}]({url})" if url else name
-                          for name, url in sorted(g["outlets"].items()))
-        short = (desc[:70] + "…") if len(desc) > 70 else desc
-        fname = news_dir / f"press-{maxd.strftime('%Y%m%d')}-{slugify(desc)}.md"
-        body = (f"---\n"
-                f"layout: post\n"
-                f'title: \'Press coverage: "{short}"\'\n'
-                f"date: {date_str}\n"
-                f"inline: false\n"
-                f"related_posts: false\n"
-                f"---\n\n"
-                f"Our work *{desc}* was featured in {links}.\n")
-        fname.write_text(body, encoding="utf-8")
-        n += 1
-    return n
+        loc = ", ".join(x for x in [clean(r.get("도시")), clean(r.get("국가"))] if x)
+        talks = "; ".join(f"{k.lower() or 'talk'}: *{t}*" for k, t in pres)
+        items.append(("auto", pd.Timestamp(year, month, 1), None,
+                      f"**{clean(r.get('학회명'))}** ({loc}) — {talks}"))
+
+    for p in positions(data):
+        if not p["degree"].startswith("B."):
+            who = f" ({'host' if p['visit'] else 'advisor'}: Prof. {p['advisor']})" if p["advisor"] else ""
+            items.append(("auto", p["start"], None,
+                          f"Started as **{p['role']}** at {p['dept']}, {p['inst']}{who}."))
+
+    for prefix, d, title, body in items:
+        fm = {"layout": "post", "date": d.date(), "inline": title is None,
+              "related_posts": False}
+        if title:
+            fm["title"] = title
+        slug = slugify(title.removeprefix("Press coverage: ") if title  # 기존 보도 URL 유지
+                       else re.sub(r"\(https?://[^)]*\)|[*\[\]]", "", body))
+        (news_dir / f"{prefix}-{d.strftime('%Y%m%d')}-{slug}.md").write_text(
+            "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, width=1000)
+            + "---\n\n" + body + "\n", encoding="utf-8")
+    return len(items)
 
 
 # ----------------------------------------------------------------------------- socials / about
@@ -430,8 +539,7 @@ def write_socials(profile):
     allowed = ["email", "scholar_userid", "orcid_id",
                "github_username", "linkedin_username", "researchgate"]
     lines = ["# 자동 생성 파일 — _pipeline/profile.yml 의 socials 를 수정하세요.",
-             "cv_pdf: /assets/pdf/cv.pdf",
-             "rss_icon: false"]
+             "cv_pdf: /assets/pdf/cv.pdf"]  # rss_icon 은 값과 무관하게 키만 있어도 아이콘이 생겨 넣지 않음
     for k in allowed:
         v = clean(s.get(k))
         if v is not None:
@@ -439,60 +547,62 @@ def write_socials(profile):
     (REPO / "_data" / "socials.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def write_about(profile):
-    photo = profile.get("photo", "prof_pic.jpg")
-    subtitle = " ".join(str(profile.get("subtitle", "")).split())
-    affiliation = profile.get("affiliation", "")
-    email = profile.get("email", "")
+def write_about(profile, data):
+    s = profile.get("socials") or {}
     bio = str(profile.get("bio", "")).rstrip()
     interests = profile.get("research_interests") or []
 
-    more_info = f"<p>{affiliation}</p>"
-    if email:
-        more_info += f'\n    <p><a href="mailto:{email}">{email}</a></p>'
+    # 제목 밑 부제목 = 엑셀 Education 중 현재 소속 (기간이 끝나면 자동으로 빠짐)
+    now = [p for p in positions(data) if p["start"] <= TODAY and (pd.isna(p["end"]) or p["end"] >= TODAY)]
+    subtitle = "<br>".join(
+        f"{p['role']}, {p['dept']}, {p['inst']}"
+        + (f" ({'Host' if p['visit'] else 'Advisor'}: Prof. {p['advisor']})" if p["advisor"] else "")
+        for p in sorted(now, key=lambda p: p["visit"]))
 
-    fm = f"""---
-layout: about
-title: about
-permalink: /
-subtitle: >
-  {subtitle}
+    # 사진 밑 바로가기 링크 (모바일에서 맨 아래까지 안 내려가도 되게)
+    links = []
+    if s.get("email"):
+        links.append(f'<a href="mailto:{s["email"]}">Email</a>')
+    links.append('<a href="/assets/pdf/cv.pdf">CV</a>')
+    if s.get("scholar_userid"):
+        links.append(f'<a href="https://scholar.google.com/citations?user={s["scholar_userid"]}">Scholar</a>')
 
-profile:
-  align: right
-  image: {photo}
-  image_circular: false
-  more_info: >
-    {more_info}
+    fm = {"layout": "about", "title": "about", "permalink": "/", "subtitle": subtitle,
+          "profile": {"align": "right", "image": profile.get("photo", "prof_pic.jpg"),
+                      "image_circular": False, "more_info": "<p>" + " · ".join(links) + "</p>"},
+          "selected_papers": True, "social": True,
+          "announcements": {"enabled": True, "scrollable": True, "limit": 5},
+          "latest_posts": {"enabled": False}}
 
-selected_papers: true
-social: true
-
-announcements:
-  enabled: true
-  scrollable: true
-  limit: 5
-
-latest_posts:
-  enabled: false
----
-
-"""
     body = bio + "\n"
     if interests:
         body += "\n**Research interests:** " + " · ".join(interests) + "\n"
-    (REPO / "_pages" / "about.md").write_text(fm + body, encoding="utf-8")
+    # 현재 받고 있는 장학금/펠로우십 (엑셀 Award & Scholarship, 연도 ≤ 올해 ≤ 연도끝)
+    if "Award & Scholarship" in data:
+        y = TODAY.year
+        funds = [clean(r.get("수상명/장학금명")) for _, r in data["Award & Scholarship"].iterrows()
+                 if clean(r.get("구분")) == "장학금"
+                 and (as_int(r.get("연도")) or 0) <= y <= (as_int(r.get("연도끝")) or as_int(r.get("연도")) or 0)]
+        if funds:
+            body += "\n**Fellowships & scholarships:** " + " · ".join(funds) + "\n"
+    # 휴대폰: 사진이 화면 전체 폭을 차지하지 않게 (테마 기본값은 576px 미만에서 100%)
+    body += ("\n<style>@media (max-width: 575.98px) { .profile { width: 55% !important; "
+             "float: none !important; margin: 0 auto 1rem !important; text-align: center; } }</style>\n")
+    (REPO / "_pages" / "about.md").write_text(
+        "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, width=1000) + "---\n\n" + body,
+        encoding="utf-8")
 
 
 # ----------------------------------------------------------------------------- main
 def main():
     profile = load_profile()
     data = load_sheets()
-    selected = {str(d).strip() for d in (profile.get("selected_dois") or [])}
+    selected = {norm_doi(d) for d in (profile.get("selected_dois") or [])}
+    owner = profile.get("name", "Jehyeon Shin")
 
     # 1) Publications → bib
     if "Publication" in data:
-        bib = build_bib(data["Publication"], selected)
+        bib = build_bib(data["Publication"], selected, owner)
         (REPO / "_bibliography" / "papers.bib").write_text(bib, encoding="utf-8")
         npub = bib.count("@article")
     else:
@@ -504,18 +614,18 @@ def main():
         f.write("# 자동 생성 파일 — information.xlsx / profile.yml 를 수정하세요.\n")
         yaml.safe_dump(cv, f, allow_unicode=True, sort_keys=False, width=1000)
 
-    # 3) News (press)
-    nnews = write_news(data)
+    # 3) News (언론 보도 + 논문 + 학회 발표 + 소속)
+    nnews = write_news(data, owner)
 
     # 4) socials + about
     write_socials(profile)
-    write_about(profile)
+    write_about(profile, data)
 
     nsec = len(cv["sections"])
     print("✅ 생성 완료")
     print(f"   - papers.bib       : {npub} publications")
     print(f"   - cv_sections.yml  : {nsec} sections")
-    print(f"   - _news            : {nnews} press items")
+    print(f"   - _news            : {nnews} items")
     print(f"   - socials.yml, about.md")
 
 

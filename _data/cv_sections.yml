@@ -5,15 +5,17 @@ sections:
   - date: 2023.03 – Present
     main: '**Ph.D.** in Graduate School of Artificial Intelligence, Pohang University of Science and Technology (Korea)'
     sub: 'Advisor: Junsuk Rho'
-  - date: 2026.05 – 2027.02
-    main: '**Visiting Scholar** in Physics, Massachusetts Institute of Technology (USA)'
-    sub: 'Advisor: Marin Soljačić'
-  - date: 2024.10 – 2025.02
-    main: '**Visiting Scholar** in Electrical and Computer Engineering, Seoul National University (Korea)'
-    sub: 'Advisor: Sunkyu Yu'
   - date: 2016.03 – 2023.02
     main: '**B.S.** in Biosystems engineering, (Double major: Electrical and Computer Engineering), Seoul National University (Korea)'
     sub: 'Advisor: Joongyong Rhee'
+- title: Research Experience
+  items:
+  - date: 2026.05 – 2027.02
+    main: '**Visiting Scholar**, Physics, Massachusetts Institute of Technology (USA)'
+    sub: 'Host: Marin Soljačić'
+  - date: 2024.10 – 2025.02
+    main: '**Visiting Scholar**, Electrical and Computer Engineering, Seoul National University (Korea)'
+    sub: 'Host: Sunkyu Yu'
 - title: Skills
   items:
   - main: '**Programming Languages** — Python, C/C++, Java'
