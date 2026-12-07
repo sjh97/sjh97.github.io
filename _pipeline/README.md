@@ -60,6 +60,7 @@ information.xlsx (OneDrive)            ┌─ _bibliography/papers.bib   (Public
 ### C. 파일로 주면 되는 것
 - **프로필 사진**: OneDrive `CV 관리/증명사진.jpg` 를 자동으로 가져옵니다. (바꾸려면 그 파일 교체)
 - **PDF CV**: `CV 관리/CVs/` 의 최신 `Jehyeon_Shin_CV_*.pdf` 를 자동으로 가져와 CV 페이지 다운로드 버튼에 연결.
+  홈페이지용 사본에서는 휴대폰 번호(`Phone: …`)를 지웁니다 (OneDrive 원본은 그대로).
 
 ### 자동으로 되는 것
 - **인용수**: GitHub Action(`update-citations.yml`)이 주 3회 Google Scholar 인용수를 `_data/citations.yml` 에 커밋 →

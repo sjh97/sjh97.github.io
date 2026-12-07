@@ -26,6 +26,7 @@ import urllib.request
 from pathlib import Path
 
 import pandas as pd
+import pymupdf
 import yaml
 
 HERE = Path(__file__).resolve().parent
@@ -134,16 +135,6 @@ def norm_doi(v):
     return doi.strip().rstrip("/")
 
 
-def venue_abbr(journal: str) -> str:
-    """논문 왼쪽 배지용 짧은 저널명. 'Advanced Functional Materials' → 'AFM', 'ACS Applied …' → 'ACS AEM'."""
-    if len(journal) <= 18:
-        return journal
-    words = re.findall(r"[A-Za-z]+", journal)
-    caps = [w for w in words if w.isupper() and len(w) > 1]
-    acr = "".join(w[0] for w in words if w[0].isupper() and w not in caps)
-    return " ".join(caps + [acr])
-
-
 def find_preview(doi):
     """assets/img/publication_preview/ 에서 파일명에 DOI 뒷부분(예: adfm.202412901)이 들어간 그림."""
     if not doi or not PREVIEW_DIR.is_dir():
@@ -204,7 +195,7 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str], owner: str) -> str:
         lines = [f"@article{{{key},"]
         lines.append("  bibtex_show = {true},")
         if journal:
-            lines.append("  abbr        = {" + bib_escape(venue_abbr(journal)) + "},")
+            lines.append("  abbr        = {" + bib_escape(journal) + "},")  # 논문 왼쪽 배지
         preview = find_preview(doi)
         if preview:
             lines.append(f"  preview     = {{{preview}}},")
@@ -586,11 +577,57 @@ def write_about(profile, data):
         if funds:
             body += "\n**Fellowships & scholarships:** " + " · ".join(funds) + "\n"
     # 휴대폰: 사진이 화면 전체 폭을 차지하지 않게 (테마 기본값은 576px 미만에서 100%)
+    # 논문 배지: 저널 풀네임이 좁은 칸에서 줄바꿈되게 (테마 기본값 nowrap)
     body += ("\n<style>@media (max-width: 575.98px) { .profile { width: 55% !important; "
-             "float: none !important; margin: 0 auto 1rem !important; text-align: center; } }</style>\n")
+             "float: none !important; margin: 0 auto 1rem !important; text-align: center; } }\n"
+             ".abbr .badge { white-space: normal; line-height: 1.3; }</style>\n")
     (REPO / "_pages" / "about.md").write_text(
         "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False, width=1000) + "---\n\n" + body,
         encoding="utf-8")
+
+
+# ----------------------------------------------------------------------------- PDF CV
+PHONE = re.compile(r"\s*Phone:\s*[+\d][\d\s()+-]*\d\s*/?\s*")
+
+
+def scrub_cv_pdf(owner):
+    """홈페이지용 assets/pdf/cv.pdf 에서 휴대폰 번호를 실제로 지우고(같은 줄 나머지는 가운데 다시 씀),
+    문서 작성자 정보를 'python-docx' → 본인 이름으로. OneDrive 원본 PDF 는 그대로 둠. 이미 처리된 파일이면 아무것도 안 함."""
+    path = REPO / "assets" / "pdf" / "cv.pdf"
+    if not path.exists():
+        return False
+    doc = pymupdf.open(path)
+    changed = False
+    for page in doc:
+        redo = []
+        for block in page.get_text("dict")["blocks"]:
+            for line in block.get("lines", []):
+                text = "".join(sp["text"] for sp in line["spans"])
+                if not PHONE.search(text):
+                    continue
+                first = line["spans"][0]
+                page.add_redact_annot(pymupdf.Rect(line["bbox"]))
+                rest = PHONE.sub(" ", text).strip()
+                if rest:
+                    cx = (first["bbox"][0] + first["bbox"][2]) / 2  # 원래 줄이 가운데 정렬이었음
+                    redo.append((rest, cx, first["origin"][1], first["size"]))
+        if redo:
+            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE)
+            for rest, cx, y, size in redo:  # Times-Roman = 원본 Times New Roman 과 같은 모양
+                w = pymupdf.get_text_length(rest, fontname="tiro", fontsize=size)
+                page.insert_text((cx - w / 2, y), rest, fontname="tiro", fontsize=size)
+            changed = True
+    meta = dict(doc.metadata)
+    if meta.get("author") != owner:
+        meta.update(author=owner, title=f"{owner} — Curriculum Vitae")
+        doc.set_metadata({k: v for k, v in meta.items() if k not in ("format", "encryption")})
+        changed = True
+    if changed:
+        tmp = path.with_suffix(".tmp.pdf")
+        doc.save(tmp, garbage=3, deflate=True, no_new_id=True)
+        doc.close()
+        tmp.replace(path)
+    return changed
 
 
 # ----------------------------------------------------------------------------- main
@@ -621,12 +658,17 @@ def main():
     write_socials(profile)
     write_about(profile, data)
 
+    # 5) PDF CV 에서 휴대폰 번호 제거
+    scrubbed = scrub_cv_pdf(owner)
+
     nsec = len(cv["sections"])
     print("✅ 생성 완료")
     print(f"   - papers.bib       : {npub} publications")
     print(f"   - cv_sections.yml  : {nsec} sections")
     print(f"   - _news            : {nnews} items")
     print(f"   - socials.yml, about.md")
+    if scrubbed:
+        print("   - cv.pdf           : 휴대폰 번호 제거")
 
 
 if __name__ == "__main__":

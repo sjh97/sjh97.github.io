@@ -36,4 +36,5 @@ electromagnetic simulation, and data-driven design.
 
 **Fellowships & scholarships:** Hyundai Motor Chung Mong-Koo Scholarship · NRF Ph.D. Fellowship · 2026 Overseas Dispatch Support Program for Graduate Students · KOSAF Doctoral Excellence Scholarship in Science and Engineering
 
-<style>@media (max-width: 575.98px) { .profile { width: 55% !important; float: none !important; margin: 0 auto 1rem !important; text-align: center; } }</style>
+<style>@media (max-width: 575.98px) { .profile { width: 55% !important; float: none !important; margin: 0 auto 1rem !important; text-align: center; } }
+.abbr .badge { white-space: normal; line-height: 1.3; }</style>
