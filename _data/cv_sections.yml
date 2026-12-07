@@ -26,13 +26,15 @@ sections:
   - date: '2022'
     main: '**3rd place in 2022 SNU FastMRI Challenge**, Seoul National University, Korea'
   - date: '2021'
-    main: '**Army Commendation Medal in Eighth United States Army**, U.S. Army, USA'
-  - date: '2021'
     main: '**1st place in Deep Learning unmanned sales stand product recognition AI competition**, Seoul National University, Korea'
+  - date: '2021'
+    main: '**Army Commendation Medal in Eighth United States Army**, U.S. Army, USA'
 - title: Scholarships
   items:
   - date: 2026 – 2027
     main: '**2026 Overseas Dispatch Support Program for Graduate Students**, Pohang University of Science and Technology, Korea (KRW 20,000,000 / 10 months)'
+  - date: 2026 – 2027
+    main: '**KOSAF Doctoral Excellence Scholarship in Science and Engineering**, Korea Student Aid Foundation, Korea'
   - date: 2025 – 2027
     main: '**Hyundai Motor Chung Mong-Koo Scholarship**, Hyundai Motor Chung Mong-Koo Foundation, Korea'
   - date: 2025 – 2027
@@ -41,12 +43,24 @@ sections:
     main: '**National Science & Technology Full-ride Scholarship**, Korea Student Aid Foundation, Korea'
 - title: Conference Presentations
   items:
+  - date: December 2026
+    main: MRS Fall, Boston, USA
+    sub: '**[P]** *Discovering Interactions in Nonlocal Metasurfaces by Scientific Machine Learning*<br>**[P]** *Learning Reusable Green Operators for All-Dielectric Metasurface Design*'
+  - date: December 2026
+    main: Microsoft AI4MC, Boston, USA
+    sub: '**[P]** *Discovering Interactions in Nonlocal Metasurfaces by Scientific Machine Learning*'
+  - date: June 2026
+    main: AI Photonics, San Sebastian, Spain
+    sub: '**[P]** *A Hybrid Numerical-Neural Framework for Efficient Electromagnetic Field Modeling*'
   - date: October 2025
     main: SES Annual Technical Meeting, Atlanta, USA
+    sub: '**[O]** *Inverse Design of 3D Underwater Acousto-mechanical Metalens via Lattice-Aware Generative Models*<br>**[P]** *Inverse Design of 3D Underwater Acousto-mechanical Metalens via Lattice-Aware Generative Models*'
   - date: October 2025
     main: Future Challenges for Nanophotonic Scattering, Bad Herrenalb, Germany
   - date: September 2024
     main: Metamaterials, Crete, Greece
+    sub: '**[O]** *Artificial Neural Networks-based On-demand Inverse Design For 3D Chiral Metamaterials*'
+  note: '[O]: Oral, [P]: Poster'
 - title: Patents
   items:
   - date: '2024.12'

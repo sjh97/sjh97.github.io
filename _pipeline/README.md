@@ -39,7 +39,7 @@ information.xlsx (OneDrive)            ┌─ _bibliography/papers.bib   (Public
 | **Publication** | Publications 페이지 + about 강조 | 제목, 공동1저자/그외저자/교신저자, 저널명, Volume, 페이지, 연도, doi, IF |
 | **Education** | CV › Education | 학위, 학과, 소속, 국가, 시작연도, 졸업연도, 지도교수 |
 | **Award & Scholarship** | CV › Awards / Scholarships | 구분(수상/장학금), 수상명, 기관, 국가, 연도, 연도끝, 금액 |
-| **Conference** | CV › Conference Presentations | 학회명, 도시, 국가, 월, 연도 |
+| **Conference** | CV › Conference Presentations | 학회명, 도시, 국가, 월, 연도, 발표N + 바로 오른쪽 종류(Oral/Poster) |
 | **Patent** | CV › Patents | 특허명, 전체발명자명, 출원(등록)번호, 일자, 국내/국제, 출원/등록 |
 | **Peer review** | CV › Professional Service | 저널명, ORCID(verified) |
 | **TA** | CV › Teaching | 학기, 학수번호, 교과목명 |

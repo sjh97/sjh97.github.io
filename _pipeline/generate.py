@@ -254,6 +254,10 @@ def build_cv_sections(data, profile) -> dict:
         df = data["Conference"].copy()
         df["_m"] = df["월"].map(lambda x: MONTHS.get(str(clean(x)), 0))
         df = df.sort_values(by=["연도", "_m"], ascending=[False, False])
+        # 발표1, 발표2, ... 와 바로 오른쪽 '종류' 열을 짝지음 (generate CV.ipynb 와 동일)
+        cols = list(df.columns)
+        pres_pairs = [(c, cols[cols.index(c) + 1]) for c in cols
+                      if re.fullmatch(r"발표\d+", str(c)) and cols.index(c) + 1 < len(cols)]
         items = []
         for _, r in df.iterrows():
             name = clean(r.get("학회명")) or ""
@@ -263,8 +267,18 @@ def build_cv_sections(data, profile) -> dict:
             year = as_int(r.get("연도"))
             loc = ", ".join(x for x in [city, country] if x)
             main = name + (f", {loc}" if loc else "")
-            items.append({"date": f"{month} {year}".strip(), "main": main})
-        sections.append(sec("Conference Presentations", items))
+            item = {"date": f"{month} {year}".strip(), "main": main}
+            pres = []
+            for tcol, kcol in pres_pairs:
+                title = clean(re.sub(r"_x000[BbDdAa]_|\s+", " ", str(clean(r.get(tcol)) or "")))
+                if title:
+                    pres.append((str(clean(r.get(kcol)) or ""), title))
+            pres.sort(key=lambda x: 0 if x[0].lower() == "oral" else 1)  # Oral 먼저
+            if pres:
+                item["sub"] = "<br>".join(
+                    (f"**[{k[0].upper()}]** " if k else "") + f"*{t}*" for k, t in pres)
+            items.append(item)
+        sections.append(sec("Conference Presentations", items, note="[O]: Oral, [P]: Poster"))
 
     # Patents
     if "Patent" in data:
