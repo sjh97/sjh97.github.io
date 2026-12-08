@@ -7,7 +7,7 @@ profile:
   align: right
   image: prof_pic.jpg
   image_circular: false
-  more_info: <p><a href="mailto:tlswpgus22@postech.ac.kr">Email</a> · <a href="/assets/pdf/cv.pdf">CV</a> · <a href="https://scholar.google.com/citations?user=M3-4TWgAAAAJ">Scholar</a></p>
+  more_info: <p><a href="mailto:jehyeon.shin@postech.ac.kr">Email</a> · <a href="/assets/pdf/cv.pdf">CV</a> · <a href="https://scholar.google.com/citations?user=M3-4TWgAAAAJ">Scholar</a></p>
 selected_papers: true
 social: true
 announcements:
@@ -32,7 +32,7 @@ Electrical and Computer Engineering) from **Seoul National University**, graduat
 I am broadly interested in metasurfaces, photonic and mechanical metamaterials,
 electromagnetic simulation, and data-driven design.
 
-**Research interests:** Metamaterials & metasurfaces · Nanophotonics · Deep learning & generative models for inverse design · Electromagnetic simulation (FDTD, FEM, RCWA)
+**Research interests:** Metamaterials & metasurfaces · Integrated photonics · Nanophotonics · Deep learning & generative models for inverse design · Electromagnetic simulation (FDTD, FEM, RCWA)
 
 **Fellowships & scholarships:** Hyundai Motor Chung Mong-Koo Scholarship · NRF Ph.D. Fellowship · 2026 Overseas Dispatch Support Program for Graduate Students · KOSAF Doctoral Excellence Scholarship in Science and Engineering
 

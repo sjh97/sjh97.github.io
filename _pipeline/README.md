@@ -52,8 +52,9 @@ information.xlsx (OneDrive)            ┌─ _bibliography/papers.bib   (Public
   OneDrive 에 이 파일이 있으면 `update.sh` 가 `_pipeline/profile.yml` 로 가져옵니다 (없으면 repo 사본 사용).
   - 이름 밑 **부제목**은 엑셀 Education 의 현재 소속에서 자동 생성 (방문연구가 끝나면 자동으로 빠짐).
   - **Selected publications** 는 본인이 (공동) 1저자인 논문이 자동 포함.
-- **`논문 그림/`**: 논문 썸네일. 파일명에 그 논문 **DOI 의 `/` 뒷부분**이 들어가면 자동 매칭
-  (예: DOI `10.1002/adfm.202412901` → `adfm.202412901.png`). png/jpg/gif 가능.
+- **`논문 그림/`**: 논문 썸네일. 파일명을 **논문 제목의 앞부분**으로 하면 자동 매칭
+  (예: `Locally resonant.png`, 대소문자·띄어쓰기 무관). 첫 단어가 겹치는 논문은 단어를 더 넣으세요
+  (`Electrically Tunable.png` / `Electrically switchable.png`). png/jpg/gif 가능.
   그림이 없는 논문 목록은 `update.sh` 실행 시 출력됩니다. OneDrive 에서 지우면 사이트에서도 지워짐.
   폴더 위치는 `update.sh` 맨 위 `FIG_REMOTE` 한 줄에서 바꿀 수 있습니다.
 

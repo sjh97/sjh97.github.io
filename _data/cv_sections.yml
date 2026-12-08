@@ -6,7 +6,7 @@ sections:
     main: '**Ph.D.** in Graduate School of Artificial Intelligence, Pohang University of Science and Technology (Korea)'
     sub: 'Advisor: Junsuk Rho'
   - date: 2016.03 – 2023.02
-    main: '**B.S.** in Biosystems engineering, (Double major: Electrical and Computer Engineering), Seoul National University (Korea)'
+    main: '**B.S.** in Biosystems engineering (Double major: Electrical and Computer Engineering), Seoul National University (Korea)'
     sub: 'Advisor: Joongyong Rhee'
 - title: Research Experience
   items:
@@ -82,7 +82,7 @@ sections:
 - title: Professional Service
   items:
   - main: '**Advanced Photonics NEXUS** — 1 review'
-  - main: '**Optics express** — 1 review'
+  - main: '**Optics Express** — 1 review'
   - main: '**npj Nanophotonics** — 1 review'
   note: Journal peer review (verified by ORCID)
 - title: Press & Broadcast

@@ -32,6 +32,7 @@ bio: |
 # --- 연구 관심사 (about 페이지에 표시) ---------------------------------------
 research_interests:
   - Metamaterials & metasurfaces
+  - Integrated photonics
   - Nanophotonics
   - Deep learning & generative models for inverse design
   - Electromagnetic simulation (FDTD, FEM, RCWA)
@@ -48,7 +49,7 @@ skills:
 # --- 소셜 / 외부 링크 ---------------------------------------------------------
 #  값을 채우면 about 페이지 하단에 아이콘이 표시됩니다. 비워두면 표시 안 됩니다.
 socials:
-  email: tlswpgus22@postech.ac.kr
+  email: jehyeon.shin@postech.ac.kr
   scholar_userid: M3-4TWgAAAAJ          # Google Scholar ID (프로필 URL 의 user= 뒷부분)
   orcid_id: 0009-0009-1315-0773         # ORCID
   github_username: sjh97

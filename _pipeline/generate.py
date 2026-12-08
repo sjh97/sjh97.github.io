@@ -135,12 +135,16 @@ def norm_doi(v):
     return doi.strip().rstrip("/")
 
 
-def find_preview(doi):
-    """assets/img/publication_preview/ 에서 파일명에 DOI 뒷부분(예: adfm.202412901)이 들어간 그림."""
-    if not doi or not PREVIEW_DIR.is_dir():
+def find_preview(doi, title):
+    """그림 폴더에서 파일명이 논문 제목의 앞부분(예: 'Locally resonant.png')이거나 DOI 뒷부분을 포함하는 그림.
+    여러 개가 맞으면 가장 긴 파일명(= 더 구체적인 것)."""
+    if not PREVIEW_DIR.is_dir():
         return None
-    tail = doi.split("/", 1)[-1].lower()
-    return next((f.name for f in sorted(PREVIEW_DIR.iterdir()) if tail in f.name.lower()), None)
+    t, tail = norm_title(title), (doi or "").split("/", 1)[-1].lower()
+    hits = [f for f in PREVIEW_DIR.iterdir()
+            if (len(norm_title(f.stem)) >= 3 and t.startswith(norm_title(f.stem)))
+            or (tail and tail in f.name.lower())]
+    return max(hits, key=lambda f: len(f.stem)).name if hits else None
 
 
 def norm_title(s) -> str:
@@ -160,7 +164,7 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str], owner: str) -> str:
     used: set[str] = set()
     entries = []
     scholar_ids = load_scholar_ids()
-    missing_fig = []
+    missing_fig, used_fig = [], []
     for _, row in pub_df.iterrows():
         title = clean(row.get("제목"))
         if not title:
@@ -196,11 +200,12 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str], owner: str) -> str:
         lines.append("  bibtex_show = {true},")
         if journal:
             lines.append("  abbr        = {" + bib_escape(journal) + "},")  # 논문 왼쪽 배지
-        preview = find_preview(doi)
+        preview = find_preview(doi, title)
         if preview:
             lines.append(f"  preview     = {{{preview}}},")
-        elif doi:
-            missing_fig.append(doi.split("/", 1)[-1])
+            used_fig.append(preview)
+        else:
+            missing_fig.append(" ".join(str(title).split()[:3]))
         sid = scholar_ids.get(norm_title(title))
         if sid:
             lines.append(f"  google_scholar_id = {{{sid}}},")
@@ -228,8 +233,10 @@ def build_bib(pub_df: pd.DataFrame, selected_dois: set[str], owner: str) -> str:
         lines.append("}")
         entries.append("\n".join(lines))
     if missing_fig:
-        print(f"   ℹ 그림 없는 논문 {len(missing_fig)}편 — 파일명에 다음을 넣어 그림 폴더에 두세요: "
-              + ", ".join(missing_fig))
+        print(f"   ℹ 그림 없는 논문 {len(missing_fig)}편 — 제목 앞부분을 파일명으로 그림 폴더에 두세요 (예: 'Locally resonant.png'): "
+              + " / ".join(missing_fig))
+    for f in sorted({f for f in used_fig if used_fig.count(f) > 1}):
+        print(f"   ⚠ 그림 '{f}' 이 논문 여러 편에 붙었습니다 — 파일명에 제목 단어를 더 넣으세요.")
     return "---\n---\n\n" + "\n\n".join(entries) + "\n"
 
 

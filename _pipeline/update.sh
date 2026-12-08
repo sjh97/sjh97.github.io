@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 REMOTE="onedrive:바탕 화면/rholab/CV 관리"
 PROFILE_REMOTE="$REMOTE/홈페이지/profile.yml"   # 소개 문구 등 (→ _pipeline/profile.yml)
-FIG_REMOTE="$REMOTE/홈페이지/논문 그림"          # 논문 그림 폴더 (파일명에 DOI 뒷부분 포함, 예: adfm.202412901.png)
+FIG_REMOTE="$REMOTE/홈페이지/논문 그림"          # 논문 그림 폴더 (파일명 = 논문 제목 앞부분, 예: Locally resonant.png)
 CACHE="$HERE/cache"
 
 DO_PULL=1; DO_PUSH=1
@@ -42,6 +42,7 @@ if [ "$DO_PULL" -eq 1 ]; then
   fi
   if rclone lsf "$FIG_REMOTE" >/dev/null 2>&1; then
     # sync: OneDrive 에서 지운 그림은 사이트에서도 지워짐
+    mkdir -p "$REPO/assets/img/publication_preview"
     rclone sync "$FIG_REMOTE" "$REPO/assets/img/publication_preview/"
     echo "  ✔ 논문 그림: $(ls "$REPO/assets/img/publication_preview/" | wc -l)개"
   fi
